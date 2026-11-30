@@ -63,17 +63,17 @@ def train_one_epoch(model, loader, criterion, optimizer, scaler, device) -> tupl
     total_loss, correct, n = 0.0, 0, 0
     for x, y in loader:
         x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
-        with torch.autocast(device_type=device.type, enabled=scaler.is_enabled()):
-            logits = model(x)
-            loss = criterion(logits, y)
+        with torch.autocast(device_type=device.type, enabled=scaler.is_enabled()):  # GPU 混合精度前向计算
+            logits = model(x)  # 前向传播：输出 7 类原始分数
+            loss = criterion(logits, y)  # 计算交叉熵损失
         if not torch.isfinite(loss):
             raise RuntimeError("loss 出现 NaN/Inf，停止训练")
-        optimizer.zero_grad(set_to_none=True)
-        scaler.scale(loss).backward()
-        scaler.step(optimizer)
+        optimizer.zero_grad(set_to_none=True)  # 清空上一批梯度
+        scaler.scale(loss).backward()  # 反向传播求梯度
+        scaler.step(optimizer)  # SGD 更新模型参数
         scaler.update()
         total_loss += loss.item() * len(y)
-        correct += (logits.argmax(dim=1) == y).sum().item()
+        correct += (logits.argmax(dim=1) == y).sum().item()  # 取最高分下标统计预测正确数
         n += len(y)
     return total_loss / n, correct / n
 
@@ -143,24 +143,24 @@ def main() -> None:
 
     # ---- 训练循环 ----
     for epoch in range(start_epoch, args.epochs + 1):
-        if bad_epochs >= args.patience:
+        if bad_epochs >= args.patience:  # 连续 patience 轮验证准确率未提升，触发早停
             break
         t0 = time.time()
         train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer, scaler, device)
         val_loss, val_acc = validate(model, val_loader, criterion, device)
         lr = optimizer.param_groups[0]["lr"]
-        scheduler.step(val_acc)
+        scheduler.step(val_acc)  # 若连续 5 轮验证集不升，学习率减半
 
         append_csv(log_path, dict(epoch=epoch, train_loss=round(train_loss, 4),
                                   train_acc=round(train_acc, 4), val_loss=round(val_loss, 4),
                                   val_acc=round(val_acc, 4), lr=lr, seconds=round(time.time() - t0, 1)))
-        if val_acc > best_acc:
+        if val_acc > best_acc:  # 验证集创新高：刷新最佳记录并保存 best.pt
             best_acc, best_epoch, bad_epochs = val_acc, epoch, 0
             torch.save({"model": model.state_dict(), "config": config, "epoch": epoch,
                         "val_acc": val_acc}, best_path)
         else:
             bad_epochs += 1
-        torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),
+        torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),  # 每轮保存 last.pt 供断点续训
                     "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(),
                     "epoch": epoch, "best_acc": best_acc, "best_epoch": best_epoch,
                     "bad_epochs": bad_epochs}, last_path)
@@ -170,10 +170,10 @@ def main() -> None:
 
     # ---- 收尾：用 PublicTest 决定是否启用翻转 TTA ----
     best_model, _ = load_model(best_path, device)
-    acc_plain = accuracy(*predict_probs(best_model, val_loader, device, tta=False))
-    acc_tta = accuracy(*predict_probs(best_model, val_loader, device, tta=True))
+    acc_plain = accuracy(*predict_probs(best_model, val_loader, device, tta=False))  # 验证集不加 TTA 的准确率
+    acc_tta = accuracy(*predict_probs(best_model, val_loader, device, tta=True))  # 验证集开启翻转 TTA 的准确率
     summary = dict(exp=args.exp, seed=args.seed, best_epoch=best_epoch, val_acc=round(acc_plain, 4),
-                   val_acc_tta=round(acc_tta, 4), use_tta=acc_tta > acc_plain)
+                   val_acc_tta=round(acc_tta, 4), use_tta=acc_tta > acc_plain)  # TTA 有提升才启用，写入 summary.json
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     plot_curves(log_path, run_dir / "curves.png")
     print("完成:", summary)

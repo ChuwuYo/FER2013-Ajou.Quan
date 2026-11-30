@@ -15,11 +15,11 @@ export default {
   notes: {
     "t": "数据用途与自查",
     "plain": [
-      "<b>防数据泄漏的红线</b>：平时只用 <code>Training</code> 练，所有挑模型、调超参数、定 TTA 和集成全只用 <code>PublicTest</code>，<code>PrivateTest</code> 只在全部定案后由 <code>evaluate.py</code> 跑一次。",
-      "<b>怎么用代码自证清白</b>：不是靠嘴说，而是写了 <b>9 项 <code>pytest</code> 自动测试</b>（<code>tests/test_pipeline.py</code>），自动检查训练过程绝不读 PrivateTest、源码里只有极少数文件出现 PrivateTest、前端和评估误差小于 <code>1e-5</code>、且不会误覆盖已有模型。",
-      "<b>一键复核脚本</b>：验收现场双击 <code>scripts/verify_test.bat</code> 就能直接复现 <b>73.50%</b>（9 模型）或 <b>71.97%</b>（最佳单模型）。"
+      "<b>什么是数据泄漏（Data Leakage）及红线</b>：<b>数据泄漏</b>是指测试集信息在训练或调参阶段被提前“偷看”，导致成绩虚高、失去评估公信力。本项目的硬红线是：平时只用 <code>Training</code> 训练，所有选模型、调超参数、定 TTA 和集成全只看 <code>PublicTest</code>，<code>PrivateTest</code> 只在全部定案后由 <code>evaluate.py</code> 跑一次。",
+      "<b>用 <code>pytest</code> 自动测试自证清白</b>：不是口头保证，而是用 Python 自动化测试框架 <b><code>pytest</code></b> 写了 <b>9 项硬性检查</b>（<code>tests/test_pipeline.py</code>），自动验证训练过程绝不读取 PrivateTest、源码中只有极少数评估文件出现 PrivateTest、前端与评估输出的概率误差小于 <code>1e-5</code>（小数点后五位以内完全一致），且训练脚本不会误覆盖已有模型。",
+      "<b>一键复核脚本</b>：验收现场只需双击 <code>scripts/verify_test.bat</code>，就能直接复现 <b>73.50%</b>（9 模型集成）或 <b>71.97%</b>（最佳单模型）。"
     ],
-    "say": "整个项目严格遵守三划分协议：Training 训练，PublicTest 做一切选择，PrivateTest 只做最终评估。我们用 tests/test_pipeline.py 里的 9 项自动测试做硬性校验，确保训练绝不读取 PrivateTest、前端和评估预处理完全一致，现场可以直接用 verify_test.bat 复核 73.50%。",
+    "say": "整个项目严格遵守三划分防泄漏协议：Training 专门用于训练，PublicTest 用于一切选型与调参，PrivateTest 仅在定案后做一次最终评估。我们用 tests/test_pipeline.py 中的 9 项 pytest 自动测试做硬性把关，确保训练绝不接触 PrivateTest、前端与评估的预处理和推理结果完全一致；现场可以直接运行 verify_test.bat 一键复核 73.50%。",
     "code": [
       "<code>tests/test_pipeline.py</code>：9 项自动测试（防泄漏、防覆盖、一致性检查）",
       "<code>scripts/verify_test.bat</code>：Windows 一键复核 73.50% / 71.97%",
@@ -28,15 +28,15 @@ export default {
     "qa": [
       [
         "怎么证明没有用测试集调参？",
-        "<code>train.py</code> 只读 Training 和 PublicTest，<code>tests/test_pipeline.py</code> 会自动监听并静态扫描源码，确认训练相关文件里绝不出现 PrivateTest。"
+        "<code>train.py</code> 只读取 Training 和 PublicTest，<code>tests/test_pipeline.py</code> 既会动态拦截训练读取路径，也会静态扫描源码，确认所有训练相关文件里绝不出现 PrivateTest。"
       ],
       [
         "现场怎么复现？",
-        "双击 <code>scripts/verify_test.bat</code>（或运行 <code>python evaluate.py</code>）选 1 得 73.50%，选 2（<code>--single</code>）得最佳单模型 71.97%；重训用 <code>python train.py --exp A1 --seed 0 --out runs_local</code>。"
+        "双击 <code>scripts/verify_test.bat</code>（或运行 <code>python evaluate.py</code>），选 1 可复现 9 模型 73.50%，选 2（<code>--single</code>）可复现最佳单模型 71.97%；如需重新训练，可运行 <code>python train.py --exp A1 --seed 0 --out runs_local</code>。"
       ],
       [
         "参考来源和代码是怎么完成的？",
-        "思路参考了 GitHub 上 LetheSec 的项目（ResNet 首层改 3×3、去 maxpool、数据增强等），但修正了原仓库拿 PrivateTest 选模型的问题，未使用其权重；整体方案和实验思路是我自己选定的，代码实现借助 AI 辅助编写完成；网页演示中的 YuNet（OpenCV Zoo）仅用于框人脸，不参与任何评估。"
+        "整体思路参考了 GitHub 上 LetheSec 的项目（如 ResNet 首层改 3×3、去掉 maxpool、数据增强等），但修正了原仓库用 PrivateTest 选模型的问题，且未使用其权重；方案设计和实验规划由我自己定夺，代码实现借助 AI 辅助编写完成；网页演示中的 YuNet（OpenCV Zoo）仅用于框出人脸，不参与任何测试集评估。"
       ]
     ]
   },

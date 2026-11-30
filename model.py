@@ -11,8 +11,8 @@ def build_model(num_classes: int = 7, dropout: float = 0.4) -> nn.Module:
     2. maxpool：去掉，保留空间分辨率。特征图依次为 48 -> 24 -> 12 -> 6，再全局平均池化。
     3. fc：加 Dropout 抑制过拟合，输出 7 类。
     """
-    model = resnet18(weights=None)
-    model.conv1 = nn.Conv2d(1, 64, kernel_size=3, stride=1, padding=1, bias=False)
-    model.maxpool = nn.Identity()
-    model.fc = nn.Sequential(nn.Dropout(dropout), nn.Linear(512, num_classes))
+    model = resnet18(weights=None)  # 从头训练，不加载预训练权重
+    model.conv1 = nn.Conv2d(1, 64, kernel_size=3, stride=1, padding=1, bias=False)  # 改1：单通道 3x3/步长1，不缩小 48x48
+    model.maxpool = nn.Identity()  # 改2：去掉首层最大池化，保留空间细节
+    model.fc = nn.Sequential(nn.Dropout(dropout), nn.Linear(512, num_classes))  # 改3：加 Dropout 防过拟合，输出 7 类
     return model

@@ -76,10 +76,10 @@ def align_crop(gray: np.ndarray, box: np.ndarray, eyes: np.ndarray | None) -> np
     angle = 0.0
     if eyes is not None:  # YuNet 关键点：右眼、左眼（图像坐标）
         (rx, ry), (lx, ly) = eyes
-        angle = float(np.degrees(np.arctan2(ly - ry, lx - rx)))
-    scale = IMG_SIZE / (1.2 * max(w, h))
+        angle = float(np.degrees(np.arctan2(ly - ry, lx - rx)))  # 按双眼连线夹角计算旋转角度
+    scale = IMG_SIZE / (1.2 * max(w, h))  # 取人脸框 1.2 倍边长的正方形缩放到 48x48
     mat = cv2.getRotationMatrix2D((float(cx), float(cy)), angle, scale)
-    mat[:, 2] += (IMG_SIZE / 2 - cx, IMG_SIZE / 2 - cy)
+    mat[:, 2] += (IMG_SIZE / 2 - cx, IMG_SIZE / 2 - cy)  # 将人脸中心平移到 48x48 画布中心
     return cv2.warpAffine(gray, mat, (IMG_SIZE, IMG_SIZE), flags=cv2.INTER_AREA,
                           borderMode=cv2.BORDER_REPLICATE)
 
@@ -99,8 +99,8 @@ def crop_face(rgb: np.ndarray) -> tuple[np.ndarray, bool]:
 # ---------------------------------------------------------------- 推理
 def ensemble_probs(models, faces: list[np.ndarray]) -> np.ndarray:
     """多张人脸一次成批推理，返回 (人脸数, 7) 的集成概率。"""
-    x = torch.cat([preprocess_face(f) for f in faces]).to(DEVICE)
-    return (sum(model_probs(m, x, tta) for m, tta, _ in models) / len(models)).cpu().numpy()
+    x = torch.cat([preprocess_face(f) for f in faces]).to(DEVICE)  # 调用与评估共用的预处理拼成 batch
+    return (sum(model_probs(m, x, tta) for m, tta, _ in models) / len(models)).cpu().numpy()  # 多模型概率平均
 
 
 def prob_html(probs: np.ndarray | None, title: str = "识别结果") -> str:

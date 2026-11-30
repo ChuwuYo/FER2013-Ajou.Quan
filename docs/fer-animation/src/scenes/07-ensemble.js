@@ -19,11 +19,11 @@ export default {
   notes: {
     "t": "集成与翻转 TTA",
     "plain": [
-      "<b>翻转 TTA（Test-Time Augmentation）</b>：考试时，把同一张脸<b>正着看一眼 + 左右镜像再看一眼</b>，把两次算出的概率取平均（写在 <code>utils.py</code> 的 <code>model_probs</code>）。每个模型开不开 TTA，由它自己在模拟考 PublicTest 上决定，结果存在 <code>summary.json</code>。",
-      "<b>9 模型集成（Ensemble）</b>：就是<b>9 个学霸集体投票</b>——把 A1、A2、A5 各 3 个种子共 9 个模型的预测概率取平均（写在 <code>evaluate.py</code>）。不同模型犯错的地方不一样，一平均就把错互相抵消了。",
-      "<b>先定方案，再考一次</b>：在 PublicTest 上比较后，9 模型 <b>71.69%</b> 超过 6 模型 71.52% 和单模型 71.05%；定死方案后，才在高考真题 PrivateTest 上跑一次，拿到 <b>73.50%</b>。"
+      "<b>推理（Inference）与翻转 TTA（测试时增强）</b>：<b>推理</b>就是模型训练完成后，拿保存好的权重对新图片做预测。<b>翻转 TTA</b> 是在预测时把同一张脸<b>正着看一眼 + 左右镜像再看一眼</b>，把两次概率取平均（写在 <code>utils.py</code> 的 <code>model_probs</code>）。每个模型开不开 TTA，只由它在验证集 PublicTest 上的表现决定，并记录在 <code>summary.json</code> 中。",
+      "<b>9 模型集成（Ensemble）</b>：好比<b>9 位学霸集体投票</b>——把 A1、A2、A5 各 3 个种子共 9 个模型的预测概率取平均（写在 <code>evaluate.py</code>）。不同模型容易看走眼的地方不一样，一平均就能把偶发失误互相抵消。",
+      "<b>先定方案，再考一次</b>：在 PublicTest 上横向对比后，9 模型集成以 <b>71.69%</b> 超过 6 模型的 71.52% 和最佳单模型的 71.05%；方案定死后才在最终测试集 PrivateTest 上只评估一次，拿到 <b>73.50%</b>。"
     ],
-    "say": "推理阶段结合了水平翻转 TTA 和多模型集成：TTA 是原图与翻转图各预测一次取概率平均，每个模型是否启用由它在 PublicTest 上的表现决定；集成是把 A1、A2、A5 共 9 个模型的概率再取平均。PublicTest 上九模型最高（71.69%），确定方案后由 evaluate.py 在 PrivateTest 上只跑了一次，得到 73.50%。",
+    "say": "在最终推理预测阶段，我们结合了水平翻转 TTA 和多模型集成两种技巧：TTA 是把原图和水平镜像图各预测一次再取概率平均，每个模型是否开启由它在 PublicTest 上的验证表现决定；集成则是把 A1、A2、A5 共 9 个模型的输出概率继续取平均。在 PublicTest 上九模型方案成绩最高（71.69%），敲定方案后由 evaluate.py 在 PrivateTest 上只运行了一次，最终得到 73.50%。",
     "code": [
       "<code>utils.py</code> 第 79–84 行（<code>model_probs</code>）：水平翻转 TTA 推理，评估和前端共用",
       "<code>evaluate.py</code> 第 60–72 行：加载 9 个模型做概率平均，<b>唯一</b>读取 PrivateTest 的脚本",
@@ -32,11 +32,11 @@ export default {
     "qa": [
       [
         "为什么 PrivateTest（73.50%）比 PublicTest（71.69%）还高？",
-        "两个子集图片不同，本来就有自然差异；因为我们全程没在 PrivateTest 上做过任何选择，这是真实的一次性泛化结果。"
+        "两个子集的图片分布本身存在自然差异；由于我们全程没有在 PrivateTest 上做过任何调参或挑选，这正是模型面对全新考题时的真实泛化表现。"
       ],
       [
         "九模型比六模型在验证集只高 0.17%，为什么换？",
-        "事先定好了换方案规则：只要新集成在 PublicTest 超过 71.52% 就换，遵守事先约定不事后改标准；最终 PrivateTest 也从 73.11% 提到了 73.50%。"
+        "因为我们事先定好了选型规则：只要新集成在 PublicTest 上超过 71.52% 就采用，严格遵守事前约定、不事后改标准；最终 PrivateTest 也确实从 73.11% 提升到了 73.50%。"
       ]
     ]
   },

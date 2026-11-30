@@ -4,26 +4,27 @@ export function initMobile(player) {
   const app = $("#app"), main = $("#main"), aside = $("#notes");
   if (!app || !main || !aside) return;
 
-  const mqCompact = matchMedia("(max-width: 900px), (max-height: 520px) and (orientation: landscape)");
-  const mqLandscape = matchMedia("(orientation: landscape)");
+  const mqDrawer = matchMedia("(max-width: 900px) and (orientation: landscape), (max-height: 560px) and (orientation: landscape)");
+  const mqCompact = matchMedia("(max-width: 1100px)");
 
   const backdrop = document.createElement("div");
   backdrop.id = "notesBackdrop";
   backdrop.addEventListener("click", () => player.setNotesOpen(false));
   app.appendChild(backdrop);
 
-  const syncOrientationNotes = () => {
-    const shouldCollapse = mqCompact.matches && mqLandscape.matches;
-    player.setNotesOpen(!shouldCollapse);
+  const syncDrawerNotes = () => {
+    player.setNotesOpen(!mqDrawer.matches);
   };
-  syncOrientationNotes();
-  mqCompact.addEventListener?.("change", syncOrientationNotes);
-  mqLandscape.addEventListener?.("change", syncOrientationNotes);
+  syncDrawerNotes();
+  mqDrawer.addEventListener?.("change", syncDrawerNotes);
 
-  // 移动端舞台手势：左右滑动换章，轻点暂停/继续
+  const canGesture = e =>
+    e.pointerType === "touch" || e.pointerType === "pen" || mqDrawer.matches || mqCompact.matches;
+
+  // 舞台手势：左右滑动换章，轻点暂停/继续（覆盖手机与全尺寸平板）
   let sx = 0, sy = 0, st = 0, down = false;
   main.addEventListener("pointerdown", e => {
-    if (!mqCompact.matches) return;
+    if (!canGesture(e)) return;
     down = true;
     sx = e.clientX;
     sy = e.clientY;
@@ -31,7 +32,7 @@ export function initMobile(player) {
   });
   main.addEventListener("pointercancel", () => { down = false; });
   main.addEventListener("pointerup", e => {
-    if (!down || !mqCompact.matches) return;
+    if (!down) return;
     down = false;
     const dx = e.clientX - sx, dy = e.clientY - sy, dt = Date.now() - st;
     if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 700) {
@@ -42,10 +43,10 @@ export function initMobile(player) {
     if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 350) player.togglePlay();
   });
 
-  // 横屏抽屉：向下滑或按 Escape 合上
+  // 紧凑横屏抽屉：向下滑或按 Escape 合上
   let dy0 = 0, tracking = false;
   aside.addEventListener("pointerdown", e => {
-    if (!(mqCompact.matches && mqLandscape.matches)) return;
+    if (!mqDrawer.matches) return;
     dy0 = e.clientY;
     tracking = true;
   });
@@ -56,7 +57,7 @@ export function initMobile(player) {
     if (e.clientY - dy0 > 80 && aside.scrollTop <= 0) player.setNotesOpen(false);
   });
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && mqCompact.matches && mqLandscape.matches && !app.classList.contains("no-notes")) {
+    if (e.key === "Escape" && mqDrawer.matches && !app.classList.contains("no-notes")) {
       player.setNotesOpen(false);
     }
   });

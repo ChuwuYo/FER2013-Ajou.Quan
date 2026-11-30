@@ -24,9 +24,9 @@ export function initPlayer(scenesData) {
   function renderNotes(i) {
     const n = scenesData[i].notes;
     const plainHtml = n.plain
-      ? `<h3>人话先看懂（术语 + 文件）</h3><div class="plain"><ul>${n.plain.map(p => `<li>${p}</li>`).join("")}</ul></div>`
+      ? `<h3>核心概念与术语</h3><div class="plain"><ul>${n.plain.map(p => `<li>${p}</li>`).join("")}</ul></div>`
       : "";
-    $("#notes").innerHTML = `<h2>${i}. ${n.t}</h2>${plainHtml}<h3>验收怎么讲</h3><p>${n.say}</p><h3>代码在哪</h3><ul>${n.code.map(c => `<li>${c}</li>`).join("")}</ul><h3>助教可能问</h3>${n.qa.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}`;
+    $("#notes").innerHTML = `<h2>${i}. ${n.t}</h2>${plainHtml}<h3>要点概述</h3><p>${n.say}</p><h3>对应代码与文件</h3><ul>${n.code.map(c => `<li>${c}</li>`).join("")}</ul><h3>常见问题与解答</h3>${n.qa.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}`;
     $("#chapName").textContent = `${i + 1} / ${scenesData.length} · ${n.t}`;
   }
 
@@ -92,6 +92,7 @@ export function initPlayer(scenesData) {
 
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(fit).observe(mainEl);
   window.addEventListener("resize", fit);
+  window.visualViewport?.addEventListener("resize", fit);
   fit();
   go(0);
 

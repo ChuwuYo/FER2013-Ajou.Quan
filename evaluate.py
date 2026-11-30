@@ -54,7 +54,7 @@ def main() -> None:
     device = get_device()
     print(f"设备: {device}  |  子集: {args.split}  |  模型数: {len(args.runs)}")
     images, labels = load_split(args.split)
-    loader = make_loader(images, labels, train=False, batch_size=256)
+    loader = make_loader(images, labels, train=False, batch_size=256)  # 评估只做标准预处理，不打乱、不增强
     print(f"已加载 {len(labels)} 张图片，正在加载模型 ...")
 
     # 每个模型按自己的 summary.json 决定是否 TTA，再把各模型的概率取平均
@@ -62,14 +62,14 @@ def main() -> None:
     n = len(args.runs)
     for i, (run, (model, use_tta, ckpt)) in enumerate(
             zip(args.runs, load_runs(args.runs, device), strict=True), start=1):
-        p, y = predict_probs(model, loader, device, tta=use_tta, desc=f"[{i}/{n}] {run.name}")
+        p, y = predict_probs(model, loader, device, tta=use_tta, desc=f"[{i}/{n}] {run.name}")  # 单模型推理
         probs.append(p)
         members.append({"run": str(run), "best_epoch": ckpt["epoch"], "tta": use_tta,
                         "acc": round(accuracy(p, y), 4)})
         print(f"[{i}/{n}] {run.name:<8} 单模型准确率 {members[-1]['acc']:.4f}  (TTA={use_tta})")
-    mean_probs = sum(probs) / len(probs)
+    mean_probs = sum(probs) / len(probs)  # 多模型集成：对各模型预测概率求平均
     acc = accuracy(mean_probs, y)
-    pred = mean_probs.argmax(dim=1).numpy()
+    pred = mean_probs.argmax(dim=1).numpy()  # 取平均概率最大的类别作为最终预测
 
     print("正在生成报告和混淆矩阵 ...\n")
 
@@ -78,10 +78,10 @@ def main() -> None:
     out_dir = args.out / name
     check_not_overwriting(out_dir / "metrics.json", args.runs)
     out_dir.mkdir(parents=True, exist_ok=True)
-    cm = confusion_matrix(y.numpy(), pred, labels=range(len(CLASSES)))
+    cm = confusion_matrix(y.numpy(), pred, labels=range(len(CLASSES)))  # 计算 7x7 混淆矩阵
     report = classification_report(y.numpy(), pred, target_names=CLASSES, digits=4,
                                    zero_division=0)
-    recall = (np.diag(cm) / cm.sum(axis=1)).round(4)
+    recall = (np.diag(cm) / cm.sum(axis=1)).round(4)  # 对角线除以每行总数 = 各类召回率
     metrics = {"split": args.split, "n": len(y), "accuracy": round(acc, 4), "members": members,
                "recall": dict(zip(CLASSES, recall.tolist(), strict=True)), "confusion_matrix": cm.tolist()}
     (out_dir / "metrics.json").write_text(json.dumps(metrics, indent=2, ensure_ascii=False))

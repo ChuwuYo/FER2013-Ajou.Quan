@@ -45,10 +45,10 @@ def _parse_csv(csv_path: Path) -> dict[str, np.ndarray]:
         rows = tqdm(reader, desc="解析 CSV", unit=" 行", total=35887)
         for line_no, row in enumerate(rows, start=2):
             emotion, usage, pixels = row[col["emotion"]], row[col["Usage"]], row[col["pixels"]]
-            pix = np.array(pixels.split(), dtype=np.uint8)
+            pix = np.array(pixels.split(), dtype=np.uint8)  # 空格分隔的 2304 个灰度值 -> uint8 数组
             if pix.size != IMG_SIZE * IMG_SIZE:
                 raise ValueError(f"第 {line_no} 行像素数为 {pix.size}，应为 2304")
-            images.append(pix.reshape(IMG_SIZE, IMG_SIZE))
+            images.append(pix.reshape(IMG_SIZE, IMG_SIZE))  # 还原成 48x48 二维灰度图
             labels.append(int(emotion))
             usages.append(usage.strip())
     return {
@@ -94,14 +94,14 @@ def build_transform(train: bool, random_erasing: bool = False) -> v2.Compose:
 
     train=False 的变换是"标准预处理"，验证、测试、前端都用它，保证三处一致。
     """
-    to_input = [v2.ToDtype(torch.float32, scale=True), v2.Normalize([MEAN], [STD])]
+    to_input = [v2.ToDtype(torch.float32, scale=True), v2.Normalize([MEAN], [STD])]  # 除以 255 转 [0,1]，再减均值除标准差
     if not train:
         return v2.Compose(to_input)
-    augment = [
+    augment = [  # 仅训练时开启：随机水平翻转 + 旋转/平移/缩放
         v2.RandomHorizontalFlip(),
         v2.RandomAffine(degrees=10, translate=(0.1, 0.1), scale=(0.9, 1.1)),
     ]
-    erase = [v2.RandomErasing(p=0.25)] if random_erasing else []
+    erase = [v2.RandomErasing(p=0.25)] if random_erasing else []  # 可选：随机遮挡小块区域（A3 实验）
     return v2.Compose(augment + to_input + erase)
 
 

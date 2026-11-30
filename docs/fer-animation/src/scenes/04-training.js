@@ -20,12 +20,12 @@ export default {
   notes: {
     "t": "训练过程与损失函数",
     "plain": [
-      "<b>batch 128 与 epoch（一轮）</b>：每次取 128 张图算一次错、改一次参数；把 28,709 张练习题全刷完一遍叫 <b>1 个 epoch</b>（核心循环在 <code>train.py</code>）。",
-      "<b>softmax + 交叉熵（<code>CrossEntropyLoss</code>）</b>：模型先输出 7 个原始分数（logits），<code>softmax</code> 把它们变成百分比概率；<b>交叉熵就是扣分规则</b>——正确类别的概率越低扣分越狠，猜对越接近 1，loss 越接近 0。",
-      "<b>反向传播 + SGD</b>：算完扣分后往回找每个参数该怎么调，用 <b>SGD</b>（带 Nesterov 动量 0.9 和权重衰减 weight decay 5e-4）更新参数。",
-      "<b>学习率衰减 + 早停 + 混合精度</b>：学习率（lr 0.01）是改参数的步子大小；模拟考（PublicTest）连续 5 轮没涨就把步子减半（<code>ReduceLROnPlateau</code>），连续 20 轮没涨就提前交卷（<b>早停</b>）；GPU 上开混合精度（AMP）加速训练。"
+      "<b>batch 128 与 epoch（一轮）</b>：每次取 128 张图（一个 <b>batch</b>）算一次错、改一次参数；把 28,709 张训练图全部过一遍叫做 <b>1 个 epoch</b>（核心循环写在 <code>train.py</code>）。",
+      "<b>前向传播 + softmax + 交叉熵（<code>CrossEntropyLoss</code>）</b>：图片送进模型算出 7 个原始分数（<code>logits</code>）叫<b>前向传播</b>，<code>softmax</code> 把它们转成相加为 1 的概率；<b>交叉熵</b>就是扣分规则——正确类别的概率越低扣分越狠，越接近 1 则 loss 越接近 0。",
+      "<b>反向传播、梯度与 SGD</b>：算完 loss 后从输出逐层往回推算每个参数该往哪改（方向和幅度就是<b>梯度</b>），这个过程叫<b>反向传播</b>；再用 <b>SGD 优化器</b>更新参数，配合 <b>Nesterov 动量 0.9</b>（借“惯性”少走弯路）和<b>权重衰减（weight decay 5e-4</b>，轻微惩罚过大参数防死记硬背）。",
+      "<b>学习率衰减、早停、AMP 与 .pt</b>：学习率（lr 0.01）控制每次改参数的步幅；PublicTest 连续 5 轮没涨就把步幅减半（<code>ReduceLROnPlateau</code>），连续 20 轮没涨就提前结束（<b>早停</b>）；GPU 上开<b>混合精度（AMP）</b>用半精度浮点提速省显存，最佳参数保存为 PyTorch 权重文件 <code>best.pt</code>。"
     ],
-    "say": "训练全在 train.py 里完成：每批 128 张图，前向输出 7 类分数，用交叉熵损失 CrossEntropyLoss 算误差，反向传播后用 SGD（lr 0.01、Nesterov 动量 0.9、weight decay 5e-4）更新参数。每轮都在 PublicTest 上验证，连续 5 轮不升就把学习率减半，连续 20 轮不升早停，最多 100 轮，并把每轮指标记录在 log.csv 里。",
+    "say": "训练流程全部在 train.py 里完成：每批取 128 张图做前向传播得到 7 类分数，用交叉熵损失 CrossEntropyLoss 计算误差，再通过反向传播求梯度，并由 SGD 优化器（初始学习率 0.01、Nesterov 动量 0.9、权重衰减 5e-4）更新参数。每轮结束后都在 PublicTest 上验证，连续 5 轮不升就将学习率减半，连续 20 轮不升触发早停，最多训练 100 轮，所有指标都会实时写入 log.csv。",
     "code": [
       "<code>train.py</code> 第 60–92 行：<code>train_one_epoch</code>（单轮训练）与 <code>validate</code>（验证）",
       "<code>train.py</code> 第 122–128 行：损失函数、SGD 优化器、学习率调度器、混合精度",
@@ -34,15 +34,15 @@ export default {
     "qa": [
       [
         "交叉熵为什么适合分类？",
-        "它直接衡量预测概率分布和真实标签的差距，重点惩罚“正确类概率给低了”的情况，和提高分类准确率方向完全一致。"
+        "它直接衡量模型预测的概率分布与真实标签之间的差距，重点惩罚“正确类概率给得太低”的情况，优化方向与提升分类准确率高度一致。"
       ],
       [
         "标签平滑（Label Smoothing）是什么？",
-        "把正确类的目标从绝对的 1 改成 0.9，其余 6 类分一点小数，防止模型过度自信（对应 A2 实验）。"
+        "把正确类别的目标概率从绝对的 1 放宽到 0.9，把剩余 0.1 均匀分给其他 6 类，防止模型对训练标签过度自信（对应 A2 实验）。"
       ],
       [
         "best.pt 按什么标准保存？",
-        "只按 PublicTest（验证集）准确率最高的那一轮保存，绝不看 PrivateTest。"
+        "只按 PublicTest（验证集）准确率最高的那一轮保存，全程绝不接触 PrivateTest。"
       ]
     ]
   },

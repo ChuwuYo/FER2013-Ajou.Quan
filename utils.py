@@ -78,20 +78,20 @@ def predict_probs(model: torch.nn.Module, loader: DataLoader, device: torch.devi
 @torch.inference_mode()
 def model_probs(model: torch.nn.Module, x: torch.Tensor, tta: bool) -> torch.Tensor:
     """一个 batch 的 softmax 概率；评估和前端都调用它，保证推理方式一致。"""
-    probs = model(x).softmax(dim=1)
+    probs = model(x).softmax(dim=1)  # 原图前向传播并转为概率
     if tta:  # 水平翻转后再预测一次，两次概率取平均
         probs = (probs + model(torch.flip(x, dims=[3])).softmax(dim=1)) / 2
     return probs.float()
 
 
 def accuracy(probs: torch.Tensor, labels: torch.Tensor) -> float:
-    return (probs.argmax(dim=1) == labels).float().mean().item()
+    return (probs.argmax(dim=1) == labels).float().mean().item()  # 预测类别与真实标签一致的比例
 
 
 def load_model(ckpt_path: str | Path, device: torch.device) -> tuple[torch.nn.Module, dict]:
     """从 checkpoint 恢复模型（eval 模式），同时返回 checkpoint 中保存的信息。"""
     ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
-    model = build_model(dropout=ckpt["config"]["dropout"]).to(device)
+    model = build_model(dropout=ckpt["config"]["dropout"]).to(device)  # 按训练时的 dropout 重建网络
     model.load_state_dict(ckpt["model"])
     model.eval()
     return model, ckpt
@@ -115,8 +115,8 @@ def load_runs(runs: list[Path], device: torch.device) -> list[tuple[torch.nn.Mod
     """加载一个或多个训练目录的 best.pt；是否 TTA 读取该目录 summary.json（PublicTest 上的决定）。"""
     loaded = []
     for run in runs:
-        model, ckpt = load_model(Path(run) / "best.pt", device)
-        use_tta = json.loads((Path(run) / "summary.json").read_text())["use_tta"]
+        model, ckpt = load_model(Path(run) / "best.pt", device)  # 加载该实验验证集最佳权重
+        use_tta = json.loads((Path(run) / "summary.json").read_text())["use_tta"]  # 读取验证集决定的 TTA 开关
         loaded.append((model, use_tta, ckpt))
     return loaded
 
