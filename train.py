@@ -26,6 +26,7 @@ from pathlib import Path
 
 import torch
 import torch.nn as nn
+from tqdm import tqdm
 
 from dataset import load_split
 from model import build_model
@@ -57,11 +58,12 @@ def parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
-def train_one_epoch(model, loader, criterion, optimizer, scaler, device) -> tuple[float, float]:
+def train_one_epoch(model, loader, criterion, optimizer, scaler, device, desc: str | None = None) -> tuple[float, float]:
     """训练一轮，返回 (平均 loss, 准确率)。注意：开启增强时这是在扰动后的图像上算的。"""
     model.train()
     total_loss, correct, n = 0.0, 0, 0
-    for x, y in loader:
+    batches = tqdm(loader, desc=desc, unit=" batch", leave=False) if desc else loader
+    for x, y in batches:
         x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
         with torch.autocast(device_type=device.type, enabled=scaler.is_enabled()):  # GPU 混合精度前向计算
             logits = model(x)  # 前向传播：输出 7 类原始分数
@@ -79,11 +81,12 @@ def train_one_epoch(model, loader, criterion, optimizer, scaler, device) -> tupl
 
 
 @torch.inference_mode()
-def validate(model, loader, criterion, device) -> tuple[float, float]:
+def validate(model, loader, criterion, device, desc: str | None = None) -> tuple[float, float]:
     """在 PublicTest 上计算 (平均 loss, 准确率)，不做任何增强。"""
     model.eval()
     total_loss, correct, n = 0.0, 0, 0
-    for x, y in loader:
+    batches = tqdm(loader, desc=desc, unit=" batch", leave=False) if desc else loader
+    for x, y in batches:
         x, y = x.to(device), y.to(device)
         logits = model(x)
         total_loss += criterion(logits, y).item() * len(y)
@@ -146,8 +149,14 @@ def main() -> None:
         if bad_epochs >= args.patience:  # 连续 patience 轮验证准确率未提升，触发早停
             break
         t0 = time.time()
-        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer, scaler, device)
-        val_loss, val_acc = validate(model, val_loader, criterion, device)
+        train_loss, train_acc = train_one_epoch(
+            model, train_loader, criterion, optimizer, scaler, device,
+            desc=f"Epoch {epoch:3d}/{args.epochs} 训练",
+        )
+        val_loss, val_acc = validate(
+            model, val_loader, criterion, device,
+            desc=f"Epoch {epoch:3d}/{args.epochs} 验证",
+        )
         lr = optimizer.param_groups[0]["lr"]
         scheduler.step(val_acc)  # 若连续 5 轮验证集不升，学习率减半
 
@@ -170,8 +179,8 @@ def main() -> None:
 
     # ---- 收尾：用 PublicTest 决定是否启用翻转 TTA ----
     best_model, _ = load_model(best_path, device)
-    acc_plain = accuracy(*predict_probs(best_model, val_loader, device, tta=False))  # 验证集不加 TTA 的准确率
-    acc_tta = accuracy(*predict_probs(best_model, val_loader, device, tta=True))  # 验证集开启翻转 TTA 的准确率
+    acc_plain = accuracy(*predict_probs(best_model, val_loader, device, tta=False, desc="收尾验证(原图)"))  # 验证集不加 TTA 的准确率
+    acc_tta = accuracy(*predict_probs(best_model, val_loader, device, tta=True, desc="收尾验证(TTA)"))  # 验证集开启翻转 TTA 的准确率
     summary = dict(exp=args.exp, seed=args.seed, best_epoch=best_epoch, val_acc=round(acc_plain, 4),
                    val_acc_tta=round(acc_tta, 4), use_tta=acc_tta > acc_plain)  # TTA 有提升才启用，写入 summary.json
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))

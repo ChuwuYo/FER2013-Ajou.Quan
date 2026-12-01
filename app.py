@@ -325,6 +325,7 @@ if __name__ == "__main__":
     args.runs = args.runs or final_runs(single=args.single)
     torch.set_grad_enabled(False)
     print(f"推理设备: {DEVICE}")
+    print(f"正在加载 {len(args.runs)} 个模型，准备启动网页演示 ...", flush=True)
     try:
         build_app(load_runs(args.runs, DEVICE), args.runs).launch(
             theme=THEME, css=CSS, share=args.share, inbrowser=args.inbrowser)
