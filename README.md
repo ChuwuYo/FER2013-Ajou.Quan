@@ -22,7 +22,7 @@
 将 FER2013 数据文件 `icml_face_data.csv`（或 `fer2013.csv`）放入 `data/` 目录。首次运行会自动解析 CSV 并生成缓存 `data/fer2013.npz`（约 1 分钟，后续加载约 1 秒）。
 
 ### 2. Windows 一键脚本（推荐）
-首次双击会自动创建 `.venv` 并安装依赖（检测到 NVIDIA 显卡时自动安装 GPU 版 PyTorch；无显卡可回退 CPU 运行评估与演示）：
+首次双击会自动创建 `.venv` 虚拟环境并安装依赖（检测到 NVIDIA 显卡/CUDA 时自动安装 GPU 版 PyTorch，未检测到时自动安装 CPU 版 PyTorch，可正常运行评估与演示）：
 
 | 脚本 | 用途 |
 |---|---|
